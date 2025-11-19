@@ -1,0 +1,4 @@
+fastapi==0.112.0
+uvicorn==0.30.3
+pydantic==2.8.2
+aiofiles==23.2.1
