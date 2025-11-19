@@ -1,0 +1,35 @@
+name: DeMech Onchain (manual)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  anchor:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/coral-xyz/anchor:0.30.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versions
+        run: |
+          solana --version || true
+          anchor --version || true
+          rustc --version || true
+          node --version || true
+          npm --version || true
+
+      - name: Install onchain deps (no lockfile)
+        run: |
+          cd onchain
+          npm install --no-audit --no-fund
+
+      - name: Build Anchor program
+        run: |
+          cd onchain
+          anchor build
+
+      - name: Test Anchor program
+        run: |
+          cd onchain
+          anchor test
