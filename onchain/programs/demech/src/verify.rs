@@ -1,25 +1,3 @@
-use anchor_lang::prelude::*;
-use solana_program::sysvar::instructions::{load_instruction_at_checked, ID as SYSVAR_INSTRUCTIONS_ID};
-use solana_program::instruction::CompiledInstruction;
-
-/// Very lightweight checker that the tx contained an ed25519 verification over our message.
-/// In production, parse and validate the pubkey, message and signature fields precisely.
-pub fn ed25519_verified(ix_sysvar: &AccountInfo, expected_msg: &[u8]) -> bool {
-    // Iterate instructions in the current transaction and look for the ed25519 program id.
-    let mut index = 0usize;
-    loop {
-        let ix = match load_instruction_at_checked(index, ix_sysvar) {
-            Ok(i) => i,
-            Err(_) => break
-        };
-        // The ed25519 program has a well-known id: KeccakSecp256k11111111111111111111111111? No. For Ed25519 it's Ed25519SigVerify111111111111111111111111111
-        // For simplicity, we check data length > msg and hope embedding is present. Replace with exact parser for full security.
-        if ix.program_id == solana_program::ed25519_program::ID {
-            // A real implementation would parse the ix.data to validate pubkey and message content equals expected_msg.
-            // Here we only assert the instruction exists; this is a wiring template.
-            return true;
-        }
-        index += 1;
-    }
-    false
-}
+use anchor_lang::prelude::*; use solana_program::sysvar::instructions::load_instruction_at_checked; use solana_program::ed25519_program; use solana_program::keccak::hash;
+fn parse_single(data:&[u8])->Option<([u8;32],Vec<u8>)>{ if data.len()<16{return None;} let c=data[0] as usize; if c!=1{return None;} let pk_off=u16::from_le_bytes([data[6],data[7]]) as usize; let msg_off=u16::from_le_bytes([data[10],data[11]]) as usize; let msg_len=u16::from_le_bytes([data[12],data[13]]) as usize; if pk_off+32>data.len()||msg_off+msg_len>data.len(){return None;} let mut pk=[0u8;32]; pk.copy_from_slice(&data[pk_off..pk_off+32]); Some((pk, data[msg_off..msg_off+msg_len].to_vec())) }
+pub fn verify_ed25519_and_hash(ix_sysvar:&AccountInfo, expected_msg:&[u8], expected_pubkey:&Pubkey)->Option<[u8;32]>{ let mut i=0usize; loop{ let ix=match load_instruction_at_checked(i, ix_sysvar){ Ok(v)=>v, Err(_)=>break}; if ix.program_id==ed25519_program::ID{ if let Some((pk,msg))=parse_single(&ix.data){ if &Pubkey::new_from_array(pk)==expected_pubkey && msg.as_slice()==expected_msg { return Some(hash(expected_msg).0); }}} i+=1;} None }

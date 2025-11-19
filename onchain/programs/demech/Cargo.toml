@@ -1,6 +1,6 @@
 [package]
 name = "demech"
-version = "0.3.0"
+version = "0.3.2"
 edition = "2021"
 
 [lib]
@@ -11,3 +11,4 @@ name = "demech"
 anchor-lang = "0.30.1"
 anchor-spl = { version = "0.30.1", features=["associated-token"] }
 solana-program = "1.18.17"
+bytemuck = "1.15.0"

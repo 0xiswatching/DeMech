@@ -1,15 +1,1 @@
-use anchor_lang::prelude::*;
-
-#[error_code]
-pub enum DeMechError {
-    #[msg("Task is not open")]
-    TaskNotOpen,
-    #[msg("Unauthorized")]
-    Unauthorized,
-    #[msg("Invalid oracle or signature")]
-    InvalidOracleSig,
-    #[msg("Escrow mismatch or invalid vault")]
-    InvalidEscrow,
-    #[msg("ATAs missing or invalid")]
-    InvalidAta,
-}
+use anchor_lang::prelude::*; #[error_code] pub enum DeMechError{ #[msg("Task is not open")] TaskNotOpen, #[msg("Unauthorized")] Unauthorized, #[msg("Invalid oracle or signature")] InvalidOracleSig, #[msg("Invalid ed25519 instruction format")] InvalidEd25519Ix, #[msg("Replay detected")] ReplayDetected }

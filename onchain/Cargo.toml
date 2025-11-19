@@ -1,3 +1,7 @@
 [workspace]
 members = ["programs/demech"]
 resolver = "2"
+
+
+[profile.release]
+overflow-checks = true

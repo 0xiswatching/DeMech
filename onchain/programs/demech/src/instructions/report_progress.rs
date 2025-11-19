@@ -1,10 +1,1 @@
-use anchor_lang::prelude::*;
-use crate::state::*;
-
-pub fn handler(ctx: Context<crate::ctx::ReportProgress>, telemetry_root: [u8;32], leaf_count: u32) -> Result<()> {
-    let task = &mut ctx.accounts.task;
-    task.telemetry_root = telemetry_root;
-    task.leaf_count = leaf_count;
-    task.state = 2;
-    Ok(())
-}
+use anchor_lang::prelude::*; use crate::state::*; pub fn handler(ctx: Context<crate::ctx::ReportProgress>, root:[u8;32], leafs:u32)->Result<()> { let t=&mut ctx.accounts.task; t.telemetry_root=root; t.leaf_count=leafs; t.state=2; Ok(()) }

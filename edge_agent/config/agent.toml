@@ -1,8 +1,10 @@
 [keys]
-key_file = "keys/robot-key.json"
-
+key_file='keys/robot-key.json'
 [uplink]
-url = "http://localhost:7000"
-
+url='http://localhost:7000'
 [ros2]
-enable = false
+enable=false
+frame_id='odom'
+base_link='base_link'
+max_linear=1.0
+max_angular=1.0
