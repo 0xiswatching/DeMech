@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# Node / Anchor
+node_modules/
+target/
+.DS_Store
+
+# Docker
+*.log
+dist/
+build/
+
+# Editor
+.vscode/
+.idea/
