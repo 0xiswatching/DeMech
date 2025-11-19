@@ -1,0 +1,12 @@
+{
+  "type": "inspection",
+  "params": {
+    "area": "demo",
+    "resolution": 0.2,
+    "timeout_s": 600
+  },
+  "evidence": [
+    "video_sha256",
+    "gps_trace_root"
+  ]
+}

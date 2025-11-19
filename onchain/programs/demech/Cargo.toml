@@ -1,0 +1,13 @@
+[package]
+name = "demech"
+version = "0.3.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "demech"
+
+[dependencies]
+anchor-lang = "0.30.1"
+anchor-spl = { version = "0.30.1", features=["associated-token"] }
+solana-program = "1.18.17"

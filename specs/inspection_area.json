@@ -1,0 +1,13 @@
+{
+  "type": "inspection",
+  "params": {
+    "area": "bbox(53.55,10.0,53.56,10.02)",
+    "resolution": 0.1,
+    "timeout_s": 600
+  },
+  "evidence": [
+    "video_sha256",
+    "gps_trace_root",
+    "energy_used_wh"
+  ]
+}

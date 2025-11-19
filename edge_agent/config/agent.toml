@@ -1,0 +1,8 @@
+[keys]
+key_file = "keys/robot-key.json"
+
+[uplink]
+url = "http://localhost:7000"
+
+[ros2]
+enable = false
