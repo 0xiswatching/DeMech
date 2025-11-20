@@ -1,19 +1,14 @@
-# Python
 __pycache__/
 *.pyc
 .venv/
 .env
-
-# Node / Anchor
+/.pytest_cache/
 node_modules/
 target/
-.DS_Store
-
-# Docker
-*.log
+.yarn/
 dist/
 build/
-
-# Editor
+.nyc_output/
+.DS_Store
 .vscode/
 .idea/
