@@ -1,0 +1,6 @@
+[
+  "tests/test_coordinator_tasks.py::test_create_and_list_task_roundtrip",
+  "tests/test_coordinator_tasks.py::test_merkle_build_and_path_roundtrip",
+  "tests/test_coordinator_tasks.py::test_merkle_build_and_proof",
+  "tests/test_merkle.py::test_merkle_root_and_path_roundtrip"
+]
