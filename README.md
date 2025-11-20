@@ -1,4 +1,4 @@
-# DeMech Pro v2.4
+# DeMech Pro v2.5
 
 > **Website:** https://www.demech.net
 
@@ -266,5 +266,46 @@ your own robot platform and ROS2 setup.
 - **Anchor build fails locally**: verify toolchain compatibility (Solana/Anchor versions), and ensure `[profile.release].overflow-checks = true` is present in the workspace Cargo.toml.
 
 ---
+
+## Version 2.5 highlights
+
+v2.5 is the release that turns DeMech from a set of scripts into a stack you
+can actually operate:
+
+- coordinator backed by SQLite with tasks, robots, API keys and metrics
+- edge agent with ed25519 signing, ROS2 bridge, telemetry logging and safety
+- CLI and web dashboard for operators
+- Docker Compose setup to run the whole loop with a single command
+
+### Running the full stack via Docker
+
+From the repository root:
+
+```bash
+docker compose up --build
+```
+
+This will start:
+
+- `coordinator` on http://localhost:7000
+- `agent` which connects to the coordinator and runs in simulation mode
+- `dashboard` on http://localhost:7080 serving the static web UI from `web-dashboard/`
+
+The coordinator stores its SQLite database inside the `demech-data` Docker
+volume so restarts do not wipe state.
+
+### Using the web dashboard
+
+Open http://localhost:7080 in your browser.
+
+You get:
+
+- a live robot table with labels, reputation and last heartbeat
+- a task queue view showing state, robot assignment, reward and deadlines
+- a small event stream that logs task creation and connection events
+
+The dashboard talks directly to the coordinator HTTP API at port 7000 and will
+also subscribe to the `/ws/tasks` and `/ws/robots` WebSocket feeds when
+available.
 
 MIT © 2025 DeMech

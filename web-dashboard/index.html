@@ -1,1 +1,568 @@
-<!doctype html><html><body><h1>DeMech Pro v2.4</h1><button id='create'>Create Demo Task</button><button id='next'>Next Task</button><button id='proof'>Proof idx 0</button><pre id='out'></pre><script>const out=document.getElementById('out');const api='http://localhost:7000/api/tasks';document.getElementById('create').onclick=async()=>{const demo={"spec":{"type":"inspection"},"reward":10,"deadline_s":900};const r=await fetch(api+'/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(demo)});out.textContent=JSON.stringify(await r.json(),null,2)};document.getElementById('next').onclick=async()=>{const r=await fetch(api+'/next?pk=dashboard');out.textContent=JSON.stringify(await r.json(),null,2)};document.getElementById('proof').onclick=async()=>{const tid=prompt('task id?');const r=await fetch(api+`/proof?task=${tid}&index=0`);out.textContent=JSON.stringify(await r.json(),null,2)};</script></body></html>
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>DeMech Pro v2.5 Dashboard</title>
+    <style>
+      :root {
+        --bg: #0b1120;
+        --panel: #020617;
+        --panel-alt: #020817;
+        --border: #1e293b;
+        --accent: #00ff9d;
+        --accent-soft: rgba(0, 255, 157, 0.1);
+        --text: #e5e7eb;
+        --muted: #6b7280;
+        --danger: #f97373;
+        --ok: #4ade80;
+        --warn: #facc15;
+        --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        background: radial-gradient(circle at top, #020617, #020617 40%, #020617 50%, #020617 100%);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      .shell {
+        max-width: 1200px;
+        margin: 32px auto;
+        padding: 0 16px 32px;
+      }
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 16px;
+        gap: 16px;
+      }
+      header h1 {
+        font-size: 1.6rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      header h1 span {
+        color: var(--accent);
+      }
+      header .meta {
+        text-align: right;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 2fr 1.5fr;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+      .panel {
+        background: radial-gradient(circle at top left, rgba(0, 255, 157, 0.05), var(--panel));
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        padding: 16px;
+        box-shadow: 0 20px 45px rgba(0,0,0,0.6);
+        position: relative;
+        overflow: hidden;
+      }
+      .panel::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: linear-gradient(135deg, rgba(0, 255, 157, 0.06) 0, transparent 40%, transparent 60%, rgba(0, 255, 157, 0.03) 100%);
+        mix-blend-mode: soft-light;
+        opacity: 0.6;
+        pointer-events: none;
+      }
+      .panel h2 {
+        font-size: 0.95rem;
+        margin: 0 0 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+      }
+      .panel h2 span {
+        color: var(--accent);
+      }
+      .panel .sub {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      .pill-row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+      }
+      .pill {
+        font-size: 0.75rem;
+        padding: 4px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(148,163,184,0.8);
+        background: rgba(15,23,42,0.8);
+        color: var(--muted);
+      }
+      .pill strong {
+        color: var(--accent);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+      }
+      thead {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      th,
+      td {
+        padding: 6px 4px;
+        border-bottom: 1px solid rgba(30,41,59,0.8);
+      }
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+      tbody tr:hover {
+        background: rgba(15,23,42,0.8);
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 0.75rem;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 6px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        border: 1px solid var(--border);
+      }
+      .badge.ok {
+        border-color: rgba(74, 222, 128, 0.6);
+        color: var(--ok);
+      }
+      .badge.warn {
+        border-color: rgba(250, 204, 21, 0.7);
+        color: var(--warn);
+      }
+      .badge.err {
+        border-color: rgba(248, 113, 113, 0.8);
+        color: var(--danger);
+      }
+      .status-dot {
+        margin-right: 4px;
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--muted);
+      }
+      .status-dot.ok {
+        background: var(--ok);
+      }
+      .status-dot.warn {
+        background: var(--warn);
+      }
+      .status-dot.err {
+        background: var(--danger);
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin: 8px 0;
+      }
+      .metric {
+        padding: 8px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: radial-gradient(circle at top, rgba(15,23,42,0.9), rgba(15,23,42,0.6));
+        font-size: 0.75rem;
+      }
+      .metric span {
+        display: block;
+      }
+      .metric-label {
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .metric-value {
+        font-size: 1rem;
+        color: var(--accent);
+      }
+      .metric-sub {
+        color: var(--muted);
+        font-size: 0.7rem;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+      }
+      input,
+      select,
+      button {
+        font-size: 0.8rem;
+        font-family: inherit;
+      }
+      input,
+      select {
+        padding: 6px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(15,23,42,0.9);
+        color: var(--text);
+        outline: none;
+      }
+      input:focus,
+      select:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent-soft);
+      }
+      button {
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--accent);
+        background: rgba(0, 255, 157, 0.06);
+        color: var(--accent);
+        cursor: pointer;
+      }
+      button:hover {
+        background: rgba(0, 255, 157, 0.14);
+      }
+      .log {
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        background: #020617;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        padding: 8px;
+        max-height: 180px;
+        overflow: auto;
+      }
+      .log-entry {
+        white-space: pre;
+        color: var(--muted);
+      }
+      footer {
+        margin-top: 16px;
+        font-size: 0.75rem;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        header {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        header .meta {
+          text-align: left;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <div>
+          <h1><span>DeMech</span> Pro v2.5</h1>
+          <div class="pill-row">
+            <div class="pill"><strong>Coordinator</strong>&nbsp;API</div>
+            <div class="pill mono">/api/tasks • /api/robots • /metrics</div>
+          </div>
+        </div>
+        <div class="meta">
+          <div id="status-label">Waiting for coordinator…</div>
+          <div id="status-meta" class="mono"></div>
+        </div>
+      </header>
+
+      <div class="grid">
+        <section class="panel">
+          <h2><span>Fleet</span> Robots</h2>
+          <div class="sub">Live view of registered robots, last heartbeat and basic capabilities.</div>
+          <div class="metrics" id="robot-metrics">
+            <div class="metric">
+              <span class="metric-label">Robots</span>
+              <span class="metric-value" id="metric-robots">0</span>
+              <span class="metric-sub">total registered</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Active</span>
+              <span class="metric-value" id="metric-active">0</span>
+              <span class="metric-sub">recent heartbeat</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Avg Reputation</span>
+              <span class="metric-value" id="metric-rep">0</span>
+              <span class="metric-sub">rough indicator only</span>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Robot</th>
+                <th>Label</th>
+                <th>Reputation</th>
+                <th>Last Heartbeat</th>
+                <th>Capabilities</th>
+              </tr>
+            </thead>
+            <tbody id="robots-body"></tbody>
+          </table>
+        </section>
+
+        <section class="panel">
+          <h2><span>Tasks</span> Queue</h2>
+          <div class="sub">Queued, assigned and recently completed tasks.</div>
+          <div class="controls">
+            <input id="spec-input" type="text" placeholder="spec hash (hex or slug)" />
+            <select id="priority-input">
+              <option value="1">Priority 1</option>
+              <option value="5" selected>Priority 5</option>
+              <option value="9">Priority 9</option>
+            </select>
+            <button id="create-task-btn">Create demo task</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>State</th>
+                <th>Robot</th>
+                <th>Reward</th>
+                <th>Deadline</th>
+              </tr>
+            </thead>
+            <tbody id="tasks-body"></tbody>
+          </table>
+        </section>
+      </div>
+
+      <div class="panel">
+        <h2><span>Event</span> Stream</h2>
+        <div class="sub">High level updates from coordinator and robots. Good for watching the system breathe.</div>
+        <div class="log" id="log"></div>
+      </div>
+
+      <footer>
+        <div>API base: <span class="mono" id="api-base"></span></div>
+        <div>
+          <a href="https://www.demech.net" target="_blank" rel="noreferrer">demech.net</a>
+        </div>
+      </footer>
+    </div>
+
+    <script>
+      const apiBase = window.location.origin.replace(/:\d+$/, ":7000");
+      document.getElementById("api-base").textContent = apiBase;
+
+      const robotsBody = document.getElementById("robots-body");
+      const tasksBody = document.getElementById("tasks-body");
+      const logEl = document.getElementById("log");
+
+      function appendLog(line) {
+        const ts = new Date().toISOString().split("T")[1].replace("Z", "");
+        const div = document.createElement("div");
+        div.className = "log-entry";
+        div.textContent = "[" + ts + "] " + line;
+        logEl.prepend(div);
+        const entries = logEl.querySelectorAll(".log-entry");
+        if (entries.length > 200) {
+          entries[entries.length - 1].remove();
+        }
+      }
+
+      async function fetchJSON(path) {
+        const res = await fetch(apiBase + path);
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
+        }
+        return res.json();
+      }
+
+      function formatTs(ts) {
+        if (!ts) return "";
+        const d = new Date(ts * 1000);
+        return d.toLocaleTimeString();
+      }
+
+      function stateBadge(state) {
+        const span = document.createElement("span");
+        span.className = "badge";
+        const dot = document.createElement("span");
+        dot.className = "status-dot";
+        if (state === "PENDING") {
+          span.classList.add("warn");
+          dot.classList.add("warn");
+        } else if (state === "ASSIGNED") {
+          span.classList.add("ok");
+          dot.classList.add("ok");
+        } else if (state === "COMPLETED") {
+          span.classList.add("ok");
+          dot.classList.add("ok");
+        } else if (state === "FAILED") {
+          span.classList.add("err");
+          dot.classList.add("err");
+        }
+        span.appendChild(dot);
+        const text = document.createTextNode(state || "unknown");
+        span.appendChild(text);
+        return span;
+      }
+
+      function renderRobots(data) {
+        robotsBody.innerHTML = "";
+        let repSum = 0;
+        let active = 0;
+        const now = Date.now() / 1000;
+        data.forEach((r) => {
+          const tr = document.createElement("tr");
+          const last = r.last_heartbeat || 0;
+          if (now - last < 30) active += 1;
+          repSum += r.reputation || 0;
+
+          tr.innerHTML = `
+            <td class="mono">${r.pk || ""}</td>
+            <td>${r.label || ""}</td>
+            <td class="mono">${r.reputation ?? 0}</td>
+            <td>${last ? formatTs(last) : ""}</td>
+            <td class="mono">${(r.capabilities || []).join(", ")}</td>
+          `;
+          robotsBody.appendChild(tr);
+        });
+        document.getElementById("metric-robots").textContent = data.length;
+        document.getElementById("metric-active").textContent = active;
+        document.getElementById("metric-rep").textContent =
+          data.length > 0 ? (repSum / data.length).toFixed(1) : "0";
+      }
+
+      function renderTasks(data) {
+        tasksBody.innerHTML = "";
+        data.forEach((t) => {
+          const tr = document.createElement("tr");
+          const idCell = document.createElement("td");
+          idCell.className = "mono";
+          idCell.textContent = t.id;
+          const stateCell = document.createElement("td");
+          stateCell.appendChild(stateBadge(t.status || t.state || ""));
+          const robotCell = document.createElement("td");
+          robotCell.className = "mono";
+          robotCell.textContent = t.robot_pk || (t.robot || "");
+          const rewardCell = document.createElement("td");
+          rewardCell.textContent = t.payload && t.payload.reward ? String(t.payload.reward) : "-";
+          const deadlineCell = document.createElement("td");
+          deadlineCell.textContent = t.deadline_unix ? formatTs(t.deadline_unix) : "";
+
+          tr.appendChild(idCell);
+          tr.appendChild(stateCell);
+          tr.appendChild(robotCell);
+          tr.appendChild(rewardCell);
+          tr.appendChild(deadlineCell);
+          tasksBody.appendChild(tr);
+        });
+      }
+
+      async function refreshOnce() {
+        try {
+          const [robots, tasks] = await Promise.all([
+            fetchJSON("/api/robots/all"),
+            fetchJSON("/api/tasks/all"),
+          ]);
+          renderRobots(robots);
+          renderTasks(tasks);
+          document.getElementById("status-label").textContent = "Connected to coordinator";
+          document.getElementById("status-meta").textContent = new Date().toLocaleTimeString();
+        } catch (err) {
+          document.getElementById("status-label").textContent = "Coordinator unreachable";
+          document.getElementById("status-meta").textContent = String(err);
+        }
+      }
+
+      async function createDemoTask() {
+        const spec = document.getElementById("spec-input").value || "demo-spec";
+        const priority = parseInt(document.getElementById("priority-input").value, 10);
+        const payload = {
+          payload: {
+            kind: "patrol",
+            spec_hash: spec,
+            reward: 1.0,
+            priority: priority,
+          },
+        };
+        try {
+          const res = await fetch(apiBase + "/api/tasks/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          appendLog("Task created " + JSON.stringify(data));
+          refreshOnce();
+        } catch (err) {
+          appendLog("Task creation failed " + String(err));
+        }
+      }
+
+      document.getElementById("create-task-btn").addEventListener("click", createDemoTask);
+
+      function attachWebSockets() {
+        try {
+          const tSock = new WebSocket(apiBase.replace("http", "ws") + "/ws/tasks");
+          tSock.onopen = () => appendLog("tasks stream connected");
+          tSock.onmessage = (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (Array.isArray(msg.tasks)) {
+                renderTasks(msg.tasks);
+              }
+            } catch (err) {
+              appendLog("tasks stream parse failed " + String(err));
+            }
+          };
+          tSock.onclose = () => appendLog("tasks stream closed");
+
+          const rSock = new WebSocket(apiBase.replace("http", "ws") + "/ws/robots");
+          rSock.onopen = () => appendLog("robots stream connected");
+          rSock.onmessage = (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (Array.isArray(msg.robots)) {
+                renderRobots(msg.robots);
+              }
+            } catch (err) {
+              appendLog("robots stream parse failed " + String(err));
+            }
+          };
+          rSock.onclose = () => appendLog("robots stream closed");
+        } catch (err) {
+          appendLog("WebSocket setup failed " + String(err));
+        }
+      }
+
+      // Initial refresh and periodic polling as a fallback.
+      refreshOnce();
+      setInterval(refreshOnce, 5000);
+      attachWebSockets();
+    </script>
+  </body>
+</html>

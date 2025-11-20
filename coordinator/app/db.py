@@ -2,13 +2,12 @@
 """
 SQLite based persistence layer for the DeMech coordinator.
 
-This module is intentionally small and explicit. It does not try to be an
-ORM. All SQL statements are written out so the data model stays easy to
-audit and extend.
+This module keeps the data model small and explicit. It handles three
+main entities:
 
-The database lives in a single file next to the coordinator package by
-default, but the location can be overridden with the COORDINATOR_DB_PATH
-environment variable.
+- tasks:   work units that should be executed by robots
+- robots:  known robot actors with basic reputation and heartbeat data
+- api_keys: simple tokens for authenticating robots and operator tools
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 _DB_LOCK = threading.Lock()
 
@@ -45,8 +44,8 @@ def init_db(drop_existing: bool = False) -> None:
     """
     Initialize the coordinator database.
 
-    If drop_existing is True, the existing DB file will be removed first.
-    This is mainly used in tests to start from a clean state.
+    If drop_existing is True, the existing DB file will be removed
+    first. This is mainly used in tests to start from a clean state.
     """
     path = _db_path()
     if drop_existing and os.path.exists(path):
@@ -56,6 +55,7 @@ def init_db(drop_existing: bool = False) -> None:
         conn = _connect()
         try:
             cur = conn.cursor()
+            # Task table
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS tasks (
@@ -65,8 +65,37 @@ def init_db(drop_existing: bool = False) -> None:
                     payload_json TEXT NOT NULL,
                     telemetry_root TEXT,
                     leaf_hashes_json TEXT,
+                    priority INTEGER NOT NULL,
+                    deadline_unix REAL,
+                    max_retry INTEGER NOT NULL,
+                    attempts INTEGER NOT NULL,
                     created_at REAL NOT NULL,
                     updated_at REAL NOT NULL
+                )
+                """
+            )
+            # Robots table
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS robots (
+                    pk TEXT PRIMARY KEY,
+                    label TEXT,
+                    reputation REAL NOT NULL,
+                    status TEXT NOT NULL,
+                    stake_lamports INTEGER NOT NULL,
+                    last_heartbeat REAL
+                )
+                """
+            )
+            # API keys table
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS api_keys (
+                    token TEXT PRIMARY KEY,
+                    label TEXT,
+                    role TEXT NOT NULL,
+                    robot_pk TEXT,
+                    rate_limit_rps REAL NOT NULL
                 )
                 """
             )
@@ -85,19 +114,37 @@ def _row_to_task(row: sqlite3.Row) -> Dict[str, Any]:
         "payload": payload,
         "telemetry_root": row["telemetry_root"],
         "leaf_hashes": leaf_hashes,
+        "priority": row["priority"],
+        "deadline_unix": row["deadline_unix"],
+        "max_retry": row["max_retry"],
+        "attempts": row["attempts"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
+
 
 
 def create_task(payload: Dict[str, Any]) -> Dict[str, Any]:
     """
     Insert a new task in PENDING state.
 
-    The payload is an arbitrary JSON serializable structure that the
-    coordinator and edge agents can agree on.
+    The payload is an arbitrary JSON serializable structure. Optional
+    scheduling hints can be embedded:
+
+    - payload["priority"] (int, default 0)
+    - payload["deadline_unix"] (unix timestamp, optional)
+    - payload["max_retry"] (int, default 3)
     """
     import secrets
+
+    priority = int(payload.get("priority", 0)) if isinstance(payload, dict) else 0
+    max_retry = int(payload.get("max_retry", 3)) if isinstance(payload, dict) else 3
+    deadline_unix = None
+    if isinstance(payload, dict):
+        if "deadline_unix" in payload:
+            deadline_unix = float(payload["deadline_unix"])
+        elif "deadline" in payload:
+            deadline_unix = float(payload["deadline"])
 
     task_id = secrets.token_hex(8)
     now = time.time()
@@ -108,6 +155,10 @@ def create_task(payload: Dict[str, Any]) -> Dict[str, Any]:
         "payload_json": json.dumps(payload),
         "telemetry_root": None,
         "leaf_hashes_json": None,
+        "priority": priority,
+        "deadline_unix": deadline_unix,
+        "max_retry": max_retry,
+        "attempts": 0,
         "created_at": now,
         "updated_at": now,
     }
@@ -120,18 +171,22 @@ def create_task(payload: Dict[str, Any]) -> Dict[str, Any]:
                 INSERT INTO tasks (
                     id, status, robot_pk, payload_json,
                     telemetry_root, leaf_hashes_json,
+                    priority, deadline_unix, max_retry, attempts,
                     created_at, updated_at
                 )
-                VALUES (:id, :status, :robot_pk, :payload_json,
-                        :telemetry_root, :leaf_hashes_json,
-                        :created_at, :updated_at)
+                VALUES (
+                    :id, :status, :robot_pk, :payload_json,
+                    :telemetry_root, :leaf_hashes_json,
+                    :priority, :deadline_unix, :max_retry, :attempts,
+                    :created_at, :updated_at
+                )
                 """,
                 record,
             )
             conn.commit()
         finally:
             conn.close()
-    # Hydrate into external representation.
+    # Return an external representation that matches _row_to_task.
     return {
         "id": task_id,
         "status": "PENDING",
@@ -139,6 +194,10 @@ def create_task(payload: Dict[str, Any]) -> Dict[str, Any]:
         "payload": payload,
         "telemetry_root": None,
         "leaf_hashes": None,
+        "priority": priority,
+        "deadline_unix": deadline_unix,
+        "max_retry": max_retry,
+        "attempts": 0,
         "created_at": now,
         "updated_at": now,
     }
@@ -178,9 +237,8 @@ def assign_next_task(robot_pk: str) -> Optional[Dict[str, Any]]:
     """
     Claim the next PENDING task for a given robot.
 
-    This picks the oldest PENDING task, marks it as ASSIGNED and records
-    which robot claimed it. The updated record is returned. If there is
-    no pending task, None is returned.
+    This prefers higher priority and earlier deadlines. It also skips
+    tasks that already exhausted their retry budget.
     """
     now = time.time()
     with _DB_LOCK:
@@ -188,19 +246,31 @@ def assign_next_task(robot_pk: str) -> Optional[Dict[str, Any]]:
         try:
             cur = conn.cursor()
             cur.execute(
-                "SELECT * FROM tasks WHERE status = 'PENDING' ORDER BY created_at ASC LIMIT 1"
+                """
+                SELECT * FROM tasks
+                WHERE status = 'PENDING'
+                  AND attempts < max_retry
+                  AND (deadline_unix IS NULL OR deadline_unix >= ?)
+                ORDER BY priority DESC,
+                         CASE WHEN deadline_unix IS NULL THEN 1 ELSE 0 END,
+                         deadline_unix ASC,
+                         created_at ASC
+                LIMIT 1
+                """,
+                (now,),
             )
             row = cur.fetchone()
             if not row:
                 return None
             task_id = row["id"]
+            attempts = row["attempts"] + 1
             cur.execute(
                 """
                 UPDATE tasks
-                SET status = ?, robot_pk = ?, updated_at = ?
+                SET status = ?, robot_pk = ?, attempts = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                ("ASSIGNED", robot_pk, now, task_id),
+                ("ASSIGNED", robot_pk, attempts, now, task_id),
             )
             conn.commit()
             cur.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
@@ -213,9 +283,6 @@ def assign_next_task(robot_pk: str) -> Optional[Dict[str, Any]]:
 def store_report(task_id: str, telemetry_root: str, leaf_hashes: List[str]) -> None:
     """
     Attach a telemetry Merkle root and leaf hashes to a task.
-
-    The coordinator does not try to interpret individual leaves here. It
-    only stores enough information to later reconstruct Merkle proofs.
     """
     now = time.time()
     payload = json.dumps(leaf_hashes)
@@ -255,9 +322,6 @@ def get_report(task_id: str) -> Optional[Dict[str, Any]]:
 def update_status(task_id: str, status: str) -> None:
     """
     Update the status of a task.
-
-    This does not apply any business rules. It is up to the caller to
-    enforce sane state transitions.
     """
     now = time.time()
     with _DB_LOCK:
@@ -271,3 +335,174 @@ def update_status(task_id: str, status: str) -> None:
             conn.commit()
         finally:
             conn.close()
+
+
+def mark_expired(now: Optional[float] = None) -> int:
+    """
+    Mark tasks as FAILED when their deadline has passed or retries are exhausted.
+
+    Returns the number of tasks that were updated.
+    """
+    if now is None:
+        now = time.time()
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE tasks
+                SET status = 'FAILED', updated_at = ?
+                WHERE status IN ('PENDING', 'ASSIGNED')
+                  AND (attempts >= max_retry OR (deadline_unix IS NOT NULL AND deadline_unix < ?))
+                """,
+                (now, now),
+            )
+            changed = cur.rowcount
+            conn.commit()
+        finally:
+            conn.close()
+    return changed
+
+
+# Robot helpers --------------------------------------------------------------
+
+
+def upsert_robot(
+    pk: str,
+    label: str = "",
+    stake_lamports: int = 0,
+    reputation: float = 0.0,
+    status: str = "ACTIVE",
+) -> None:
+    now = time.time()
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                INSERT INTO robots (pk, label, reputation, status, stake_lamports, last_heartbeat)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(pk) DO UPDATE SET
+                    label=excluded.label,
+                    reputation=excluded.reputation,
+                    status=excluded.status,
+                    stake_lamports=excluded.stake_lamports
+                """,
+                (pk, label, reputation, status, stake_lamports, now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def record_heartbeat(pk: str) -> None:
+    now = time.time()
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE robots SET last_heartbeat = ?, status = 'ACTIVE' WHERE pk = ?",
+                (now, pk),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def get_robot(pk: str) -> Optional[Dict[str, Any]]:
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM robots WHERE pk = ?", (pk,))
+            row = cur.fetchone()
+        finally:
+            conn.close()
+    if not row:
+        return None
+    return {
+        "pk": row["pk"],
+        "label": row["label"],
+        "reputation": row["reputation"],
+        "status": row["status"],
+        "stake_lamports": row["stake_lamports"],
+        "last_heartbeat": row["last_heartbeat"],
+    }
+
+
+def list_robots() -> List[Dict[str, Any]]:
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM robots ORDER BY pk ASC")
+            rows = cur.fetchall()
+        finally:
+            conn.close()
+    out = []
+    for r in rows:
+        out.append(
+            {
+                "pk": r["pk"],
+                "label": r["label"],
+                "reputation": r["reputation"],
+                "status": r["status"],
+                "stake_lamports": r["stake_lamports"],
+                "last_heartbeat": r["last_heartbeat"],
+            }
+        )
+    return out
+
+
+# API key helpers ------------------------------------------------------------
+
+
+def upsert_api_key(
+    token: str,
+    role: str,
+    label: str = "",
+    robot_pk: Optional[str] = None,
+    rate_limit_rps: float = 5.0,
+) -> None:
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                INSERT INTO api_keys (token, label, role, robot_pk, rate_limit_rps)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(token) DO UPDATE SET
+                    label=excluded.label,
+                    role=excluded.role,
+                    robot_pk=excluded.robot_pk,
+                    rate_limit_rps=excluded.rate_limit_rps
+                """,
+                (token, label, role, robot_pk, rate_limit_rps),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def get_api_key(token: str) -> Optional[Dict[str, Any]]:
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM api_keys WHERE token = ?", (token,))
+            row = cur.fetchone()
+        finally:
+            conn.close()
+    if not row:
+        return None
+    return {
+        "token": row["token"],
+        "label": row["label"],
+        "role": row["role"],
+        "robot_pk": row["robot_pk"],
+        "rate_limit_rps": row["rate_limit_rps"],
+    }

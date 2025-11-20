@@ -1,0 +1,36 @@
+
+version: "3.9"
+
+services:
+  coordinator:
+    build: .
+    container_name: demech-coordinator
+    ports:
+      - "7000:7000"
+    environment:
+      - COORDINATOR_DB_PATH=/data/coordinator.db
+    volumes:
+      - demech-data:/data
+
+  agent:
+    build: .
+    container_name: demech-agent
+    depends_on:
+      - coordinator
+    environment:
+      - COORD_URL=http://coordinator:7000
+    command: ["python", "-m", "edge_agent.app.main"]
+
+  dashboard:
+    image: nginx:alpine
+    container_name: demech-dashboard
+    depends_on:
+      - coordinator
+    ports:
+      - "7080:80"
+    volumes:
+      - ./web-dashboard:/usr/share/nginx/html:ro
+
+volumes:
+  demech-data:
+    driver: local

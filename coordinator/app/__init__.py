@@ -1,1 +1,3 @@
-"""Package marker for coordinator.app."""
+
+"""Coordinator application package."""
+from . import db  # re-export for convenience
