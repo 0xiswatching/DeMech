@@ -1,3 +1,4 @@
+
 name: DeMech CI
 
 on:
@@ -15,14 +16,13 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install agent requirements
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r edge_agent/requirements.txt
+          pip install -r coordinator/requirements.txt
+          pip install pytest
 
-      - name: Coordinator smoke (import check)
-        run: python - << 'PY'
-from importlib import import_module
-import_module('json'); import_module('hashlib')
-print("ok")
-PY
+      - name: Run tests
+        run: |
+          pytest -q
