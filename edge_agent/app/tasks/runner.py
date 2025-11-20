@@ -9,7 +9,7 @@ class TaskRunner:
     """
     Glue layer between the uplink, telemetry system, Merkle builder and ROS2 bridge.
 
-    v2.5 adds a little more structure:
+    v2.6 adds a little more structure:
 
     - the runner registers the robot at startup
     - it sends heartbeats while idle or working

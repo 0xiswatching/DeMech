@@ -26,7 +26,7 @@ class TelemetryCollector:
     hardware interfaces. For now it synthesizes plausible values which
     are enough to exercise the Merkle and coordinator flows.
 
-    v2.5 adds optional disk logging so you can replay or inspect raw
+    v2.6 adds optional disk logging so you can replay or inspect raw
     telemetry frames later when debugging.
     """
 

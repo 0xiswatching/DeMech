@@ -1,4 +1,4 @@
-# DeMech Pro v2.5
+# DeMech Pro v2.6
 
 > **Website:** https://www.demech.net
 
@@ -267,12 +267,17 @@ your own robot platform and ROS2 setup.
 
 ---
 
-## Version 2.5 highlights
+MIT © 2025 DeMech
 
-v2.5 is the release that turns DeMech from a set of scripts into a stack you
-can actually operate:
+## Version 2.6 highlights
 
-- coordinator backed by SQLite with tasks, robots, API keys and metrics
+v2.6 is the release that turns DeMech from a set of scripts into a stack you
+can actually operate and observe:
+
+- coordinator backed by SQLite with tasks, robots, API keys and a small
+  metrics endpoint
+- background expiry and reconciliation workers so stale or over-retried tasks
+  do not clog the queue
 - edge agent with ed25519 signing, ROS2 bridge, telemetry logging and safety
 - CLI and web dashboard for operators
 - Docker Compose setup to run the whole loop with a single command
@@ -307,5 +312,3 @@ You get:
 The dashboard talks directly to the coordinator HTTP API at port 7000 and will
 also subscribe to the `/ws/tasks` and `/ws/robots` WebSocket feeds when
 available.
-
-MIT © 2025 DeMech

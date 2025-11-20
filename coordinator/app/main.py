@@ -10,7 +10,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from .routes import tasks, robots
 from . import db
 
-app = FastAPI(title="DeMech Pro v2.5 Coordinator API")
+app = FastAPI(title="DeMech Pro v2.6 Coordinator API")
 
 # Mount routers.
 app.include_router(tasks.router, prefix="/api/tasks")
@@ -24,16 +24,18 @@ async def _startup() -> None:
     """
     db.init_db(drop_existing=False)
     app.state._expiry_task = asyncio.create_task(_expiry_worker())
+    app.state._reconcile_task = asyncio.create_task(_reconcile_worker())
 
 
 @app.on_event("shutdown")
 async def _shutdown() -> None:
-    t = getattr(app.state, "_expiry_task", None)
-    if t is not None:
-        t.cancel()
+    for attr in ("_expiry_task", "_reconcile_task"):
+        t = getattr(app.state, attr, None)
+        if t is not None:
+            t.cancel()
 
 
-async def _expiry_worker() -> None:
+async async def _expiry_worker() -> None:
     """
     Periodically mark expired or over-retried tasks as FAILED.
 
@@ -41,15 +43,33 @@ async def _expiry_worker() -> None:
     """
     while True:
         try:
-            changed = db.mark_expired()
-            if changed:
-                # Cheap feedback mechanism for now; in a real deployment
-                # this would go to structured logs.
-                pass
+            db.mark_expired()
         except Exception:
             # We never want expiry maintenance to bring the API down.
             pass
         await asyncio.sleep(5.0)
+
+
+async def _reconcile_worker() -> None:
+    """
+    Placeholder reconciliation loop.
+
+    In a full deployment this is where you would hook in Solana RPC
+    calls or other chain backends to cross-check tasks and payouts
+    against the on-chain state.
+
+    For now it simply touches the database periodically so it is easy
+    to extend without changing the API surface.
+    """
+    while True:
+        try:
+            # A very small no-op reconciliation pass. This can be
+            # extended later to compare local tasks with on-chain
+            # program accounts.
+            _ = db.list_tasks()
+        except Exception:
+            pass
+        await asyncio.sleep(15.0)
 
 
 @app.get("/health")

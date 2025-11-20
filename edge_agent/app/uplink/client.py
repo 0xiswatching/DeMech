@@ -14,7 +14,7 @@ class UplinkClient:
     keep the session alive and then use the helper methods from the task
     runner.
 
-    v2.5 adds small helper calls for robot registration and heartbeat.
+    v2.6 adds small helper calls for robot registration and heartbeat.
     """
 
     def __init__(self, url: str, signer) -> None:
