@@ -1,4 +1,4 @@
-# DeMech Pro v2.2 — Open Robotics Infrastructure on Solana
+# DeMech Pro v2.4
 
 > **Website:** https://www.demech.net
 
@@ -182,6 +182,84 @@ If the container tag is not available, pin a different version inside `onchain-m
 
 ---
 
+## Example scenario: one robot, one task, full loop
+
+To make the structure less abstract, imagine a single inspection robot in
+a small warehouse:
+
+1. An operator (or another program) creates a task that encodes a simple
+   "patrol this aisle" job and funds it with SPL tokens on chain.
+2. The coordinator sees the new on chain task and records it in its
+   SQLite database.
+3. The edge agent running on the robot polls `/api/tasks/next`, claims
+   the task and starts moving. The ROS2 bridge converts the high level
+   velocity commands into `/cmd_vel` and synthesizes `/odom` readings.
+4. The telemetry collector turns sensor snapshots into a sequence of
+   frames. The Merkle builder hashes them into a root and the agent
+   submits it back to the coordinator with `/api/tasks/report`.
+5. The coordinator stores the root and leaf hashes and can later serve
+   Merkle proofs over `/api/tasks/proof` so an on chain attestation or an
+   external auditor can verify that a specific frame was part of the
+   committed telemetry set.
+6. Once the on chain program is satisfied, the escrow vault releases the
+   SPL rewards to the robot owner account.
+
+The same pattern scales from a single robot to a heterogeneous fleet
+without changing the core components.
+
+---
+
+## Developer quickstart
+
+### Running the coordinator locally
+
+From the repository root:
+
+```bash
+cd coordinator
+python -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+export COORDINATOR_DB_PATH="$(pwd)/coordinator.db"
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8080
+```
+
+You now have a local API on `http://localhost:8080` with:
+
+- `GET /health` for a basic liveness check
+- `POST /api/tasks/create` to create a task
+- `GET /api/tasks/all` to list tasks
+- `GET /api/tasks/next?pk=<robot_pubkey>` to claim the next task
+- `POST /api/tasks/report` and `GET /api/tasks/proof` to work with
+  Merkle telemetry sets
+
+### Running the edge agent in simulation
+
+In a second terminal:
+
+```bash
+cd edge_agent
+python -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+python -m app.main
+```
+
+The agent will:
+
+- Generate synthetic telemetry frames
+- Request tasks from the coordinator
+- Build Merkle trees from telemetry
+- Submit roots and request proofs
+- Mark tasks as completed
+
+This gives you a repeatable way to verify the full loop before wiring in
+your own robot platform and ROS2 setup.
+
+---
+
 ## Troubleshooting
 
 - **CI red?** The default pipeline is Python-only and should be green. Use the **manual on-chain** workflow for Anchor builds.  
@@ -189,4 +267,4 @@ If the container tag is not available, pin a different version inside `onchain-m
 
 ---
 
-MIT © 2025 DeMech Contributors
+MIT © 2025 DeMech
