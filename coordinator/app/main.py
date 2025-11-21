@@ -35,7 +35,7 @@ async def _shutdown() -> None:
             t.cancel()
 
 
-async async def _expiry_worker() -> None:
+async def _expiry_worker() -> None:
     """
     Periodically mark expired or over-retried tasks as FAILED.
 
