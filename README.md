@@ -1,4 +1,4 @@
-# DeMech Pro v2.6
+# DeMech Pro v3.1
 
 > **Website:** https://www.demech.net
 
@@ -269,7 +269,7 @@ your own robot platform and ROS2 setup.
 
 MIT © 2025 DeMech
 
-## Version 2.6 highlights
+## Version 3.1 highlights
 
 v2.6 is the release that turns DeMech from a set of scripts into a stack you
 can actually operate and observe:

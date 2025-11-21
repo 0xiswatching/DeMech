@@ -87,6 +87,23 @@ def init_db(drop_existing: bool = False) -> None:
                 )
                 """
             )
+
+            # Ensure newer columns exist on robots table so we can store
+            # capabilities and simple success/failure stats without
+            # forcing a manual migration.
+            cur.execute("PRAGMA table_info(robots)")
+            robot_cols = {row["name"] for row in cur.fetchall()}
+            if "capabilities_json" not in robot_cols:
+                cur.execute("ALTER TABLE robots ADD COLUMN capabilities_json TEXT")
+            if "success_count" not in robot_cols:
+                cur.execute(
+                    "ALTER TABLE robots ADD COLUMN success_count INTEGER NOT NULL DEFAULT 0"
+                )
+            if "failure_count" not in robot_cols:
+                cur.execute(
+                    "ALTER TABLE robots ADD COLUMN failure_count INTEGER NOT NULL DEFAULT 0"
+                )
+
             # API keys table
             cur.execute(
                 """
@@ -239,12 +256,21 @@ def assign_next_task(robot_pk: str) -> Optional[Dict[str, Any]]:
 
     This prefers higher priority and earlier deadlines. It also skips
     tasks that already exhausted their retry budget.
+
+    In v3.1 we additionally take basic robot capabilities into account.
+    If a task payload declares "required_capabilities" as a list of
+    strings, the task will only be assigned to robots whose capabilities
+    cover that set.
     """
+    robot = get_robot(robot_pk)
+    robot_caps = set(robot.get("capabilities", [])) if robot else set()
+
     now = time.time()
     with _DB_LOCK:
         conn = _connect()
         try:
             cur = conn.cursor()
+            # Select a small candidate set in the right priority order.
             cur.execute(
                 """
                 SELECT * FROM tasks
@@ -255,15 +281,38 @@ def assign_next_task(robot_pk: str) -> Optional[Dict[str, Any]]:
                          CASE WHEN deadline_unix IS NULL THEN 1 ELSE 0 END,
                          deadline_unix ASC,
                          created_at ASC
-                LIMIT 1
+                LIMIT 32
                 """,
                 (now,),
             )
-            row = cur.fetchone()
-            if not row:
+            rows = cur.fetchall()
+            if not rows:
                 return None
-            task_id = row["id"]
-            attempts = row["attempts"] + 1
+
+            chosen = None
+            for row in rows:
+                try:
+                    payload = json.loads(row["payload_json"])
+                except Exception:
+                    payload = {}
+                required = payload.get("required_capabilities") or []
+                try:
+                    required_set = {str(c) for c in required}
+                except Exception:
+                    required_set = set()
+                if not required_set:
+                    chosen = row
+                    break
+                if robot_caps and required_set.issubset(robot_caps):
+                    chosen = row
+                    break
+
+            if chosen is None:
+                # No compatible task for this robot at the moment.
+                return None
+
+            task_id = chosen["id"]
+            attempts = chosen["attempts"] + 1
             cur.execute(
                 """
                 UPDATE tasks
@@ -322,6 +371,10 @@ def get_report(task_id: str) -> Optional[Dict[str, Any]]:
 def update_status(task_id: str, status: str) -> None:
     """
     Update the status of a task.
+
+    v3.1: when a task transitions into a terminal state we also update
+    a couple of simple per-robot counters so operators can see how many
+    successful and failed tasks each robot accumulated.
     """
     now = time.time()
     with _DB_LOCK:
@@ -332,6 +385,21 @@ def update_status(task_id: str, status: str) -> None:
                 "UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?",
                 (status, now, task_id),
             )
+            # Bump success / failure counters where applicable.
+            if status in ("COMPLETED", "FAILED"):
+                cur.execute("SELECT robot_pk FROM tasks WHERE id = ?", (task_id,))
+                row = cur.fetchone()
+                if row and row["robot_pk"]:
+                    if status == "COMPLETED":
+                        cur.execute(
+                            "UPDATE robots SET success_count = success_count + 1 WHERE pk = ?",
+                            (row["robot_pk"],),
+                        )
+                    else:
+                        cur.execute(
+                            "UPDATE robots SET failure_count = failure_count + 1 WHERE pk = ?",
+                            (row["robot_pk"],),
+                        )
             conn.commit()
         finally:
             conn.close()
@@ -374,23 +442,36 @@ def upsert_robot(
     stake_lamports: int = 0,
     reputation: float = 0.0,
     status: str = "ACTIVE",
+    capabilities: Optional[list[str]] = None,
 ) -> None:
     now = time.time()
+    if capabilities is None:
+        capabilities = []
+    caps_json = json.dumps(list(dict.fromkeys(str(c) for c in capabilities)))
     with _DB_LOCK:
         conn = _connect()
         try:
             cur = conn.cursor()
             cur.execute(
                 """
-                INSERT INTO robots (pk, label, reputation, status, stake_lamports, last_heartbeat)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO robots (
+                    pk,
+                    label,
+                    reputation,
+                    status,
+                    stake_lamports,
+                    last_heartbeat,
+                    capabilities_json
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(pk) DO UPDATE SET
                     label=excluded.label,
                     reputation=excluded.reputation,
                     status=excluded.status,
-                    stake_lamports=excluded.stake_lamports
+                    stake_lamports=excluded.stake_lamports,
+                    capabilities_json=excluded.capabilities_json
                 """,
-                (pk, label, reputation, status, stake_lamports, now),
+                (pk, label, reputation, status, stake_lamports, now, caps_json),
             )
             conn.commit()
         finally:
@@ -423,6 +504,13 @@ def get_robot(pk: str) -> Optional[Dict[str, Any]]:
             conn.close()
     if not row:
         return None
+
+    caps_raw = row["capabilities_json"] if "capabilities_json" in row.keys() else None
+    try:
+        capabilities = json.loads(caps_raw) if caps_raw else []
+    except Exception:
+        capabilities = []
+
     return {
         "pk": row["pk"],
         "label": row["label"],
@@ -430,6 +518,9 @@ def get_robot(pk: str) -> Optional[Dict[str, Any]]:
         "status": row["status"],
         "stake_lamports": row["stake_lamports"],
         "last_heartbeat": row["last_heartbeat"],
+        "capabilities": capabilities,
+        "success_count": row["success_count"] if "success_count" in row.keys() else 0,
+        "failure_count": row["failure_count"] if "failure_count" in row.keys() else 0,
     }
 
 
@@ -442,8 +533,13 @@ def list_robots() -> List[Dict[str, Any]]:
             rows = cur.fetchall()
         finally:
             conn.close()
-    out = []
+    out: List[Dict[str, Any]] = []
     for r in rows:
+        caps_raw = r["capabilities_json"] if "capabilities_json" in r.keys() else None
+        try:
+            capabilities = json.loads(caps_raw) if caps_raw else []
+        except Exception:
+            capabilities = []
         out.append(
             {
                 "pk": r["pk"],
@@ -452,6 +548,9 @@ def list_robots() -> List[Dict[str, Any]]:
                 "status": r["status"],
                 "stake_lamports": r["stake_lamports"],
                 "last_heartbeat": r["last_heartbeat"],
+                "capabilities": capabilities,
+                "success_count": r["success_count"] if "success_count" in r.keys() else 0,
+                "failure_count": r["failure_count"] if "failure_count" in r.keys() else 0,
             }
         )
     return out

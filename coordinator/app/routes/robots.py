@@ -31,8 +31,26 @@ def register_robot(body: Dict[str, Any]) -> Dict[str, Any]:
     label = body.get("label", "")
     stake = int(body.get("stake_lamports", 0))
     reputation = float(body.get("reputation", 0.0))
+    capabilities = body.get("capabilities") or []
 
-    db.upsert_robot(pk=pk, label=label, stake_lamports=stake, reputation=reputation)
+    # Normalise capabilities into a simple list of strings.
+    if isinstance(capabilities, (str, bytes)):
+        capabilities = [str(capabilities)]
+    elif isinstance(capabilities, dict):
+        capabilities = [str(k) for k, v in capabilities.items() if v]
+    else:
+        try:
+            capabilities = [str(c) for c in capabilities]
+        except Exception:
+            capabilities = []
+
+    db.upsert_robot(
+        pk=pk,
+        label=label,
+        stake_lamports=stake,
+        reputation=reputation,
+        capabilities=capabilities,
+    )
     robot = db.get_robot(pk)
     assert robot is not None
     return robot

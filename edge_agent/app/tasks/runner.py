@@ -87,7 +87,8 @@ class TaskRunner:
         # Initial registration.
         label = getattr(self.cfg.robot, "label", "") if getattr(self.cfg, "robot", None) else ""
         try:
-            await self.uplink.register_robot(label=label)
+            caps = list(getattr(getattr(self.cfg, "robot", None) or {}, "capabilities", []))
+            await self.uplink.register_robot(label=label, capabilities=caps)
         except Exception:
             # Non-fatal at startup; the robot can still try to work.
             pass

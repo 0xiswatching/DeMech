@@ -84,7 +84,12 @@ class UplinkClient:
         ) as r:
             return await r.json()
 
-    async def register_robot(self, label: str, stake_lamports: int = 0) -> Dict[str, Any]:
+    async def register_robot(
+        self,
+        label: str,
+        stake_lamports: int = 0,
+        capabilities: Optional[list[str]] | None = None,
+    ) -> Dict[str, Any]:
         """
         Tell the coordinator about this robot.
 
@@ -92,10 +97,13 @@ class UplinkClient:
         should usually be called once during agent startup.
         """
         sess = await self._ensure_session()
+        if capabilities is None:
+            capabilities = []
         payload = {
             "pk": self.signer.pubkey(),
             "label": label,
             "stake_lamports": stake_lamports,
+            "capabilities": list(dict.fromkeys(str(c) for c in capabilities)),
         }
         async with sess.post(f"{self.url}/api/robots/register", json=payload) as r:
             return await r.json()

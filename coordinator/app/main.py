@@ -100,15 +100,18 @@ def metrics() -> str:
     """
     Very small Prometheus style metrics endpoint.
 
-    This intentionally exposes only a tiny set of gauges for now.
+    v3.1 adds a couple of simple robot level counters so you can plug
+    the coordinator into Grafana or a similar system and see at a
+    glance how the fleet behaves.
     """
     tasks_all = db.list_tasks()
     robots = db.list_robots()
-    lines = []
+    lines: list[str] = []
+
     lines.append("# HELP demech_tasks_total Total number of tasks")
     lines.append("# TYPE demech_tasks_total gauge")
     lines.append(f"demech_tasks_total {len(tasks_all)}")
-    by_status = {}
+    by_status: dict[str, int] = {}
     for t in tasks_all:
         by_status[t["status"]] = by_status.get(t["status"], 0) + 1
     for status, count in by_status.items():
@@ -119,6 +122,21 @@ def metrics() -> str:
     lines.append("# HELP demech_robots_total Total number of robots")
     lines.append("# TYPE demech_robots_total gauge")
     lines.append(f"demech_robots_total {len(robots)}")
+
+    lines.append("# HELP demech_robot_tasks_success Total successfully completed tasks per robot")
+    lines.append("# TYPE demech_robot_tasks_success gauge")
+    for r in robots:
+        lines.append(
+            f'demech_robot_tasks_success{{pk="{r["pk"]}"}} {int(r.get("success_count", 0))}'
+        )
+
+    lines.append("# HELP demech_robot_tasks_failed Total failed tasks per robot")
+    lines.append("# TYPE demech_robot_tasks_failed gauge")
+    for r in robots:
+        lines.append(
+            f'demech_robot_tasks_failed{{pk="{r["pk"]}"}} {int(r.get("failure_count", 0))}'
+        )
+
     return "\n".join(lines) + "\n"
 
 
