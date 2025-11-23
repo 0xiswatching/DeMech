@@ -1,320 +1,636 @@
-
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DeMech Pro v2.6 Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
       :root {
-        --bg: #0b1120;
-        --panel: #020617;
-        --panel-alt: #020817;
-        --border: #1e293b;
-        --accent: #00ff9d;
-        --accent-soft: rgba(0, 255, 157, 0.1);
-        --text: #e5e7eb;
-        --muted: #6b7280;
-        --danger: #f97373;
-        --ok: #4ade80;
-        --warn: #facc15;
+        --bg: #0a0a0a;
+        --card: #171717;
+        --card-alt: #1a1a1a;
+        --border: rgba(255, 255, 255, 0.1);
+        --border-strong: rgba(255, 255, 255, 0.15);
+        --accent-gold: #ffc502;
+        --accent-gold-dark: #ffd700;
+        --accent-gold-soft: rgba(255, 197, 2, 0.1);
+        --accent-gold-glow: rgba(255, 197, 2, 0.3);
+        --text: #fafafa;
+        --text-muted: #a1a1a1;
+        --text-muted-strong: #737373;
+        --danger: #fb2c36;
+        --ok: #05df72;
+        --warn: #f99c00;
         --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }
+
       * {
         box-sizing: border-box;
+        margin: 0;
+        padding: 0;
       }
+
       body {
         margin: 0;
         padding: 0;
-        background: radial-gradient(circle at top, #020617, #020617 40%, #020617 50%, #020617 100%);
+        background: var(--bg);
+        background-image: 
+          radial-gradient(circle at 20% 30%, rgba(255, 197, 2, 0.03) 0%, transparent 50%),
+          radial-gradient(circle at 80% 70%, rgba(255, 215, 0, 0.02) 0%, transparent 50%),
+          radial-gradient(circle at 50% 50%, rgba(255, 197, 2, 0.01) 0%, transparent 100%);
         color: var(--text);
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-family: var(--font-sans);
+        font-weight: 400;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        min-height: 100vh;
       }
-      .shell {
-        max-width: 1200px;
-        margin: 32px auto;
-        padding: 0 16px 32px;
+
+      /* Gold dust effect */
+      .gold-dust {
+        background-color: rgba(255, 197, 2, 0.02);
+        background-image: 
+          radial-gradient(circle at 20% 30%, rgba(255, 197, 2, 0.6) 1.5px, transparent 1.5px),
+          radial-gradient(circle at 60% 70%, rgba(255, 215, 0, 0.5) 1px, transparent 1px),
+          radial-gradient(circle at 40% 50%, rgba(255, 197, 2, 0.55) 1px, transparent 1px),
+          radial-gradient(circle at 80% 20%, rgba(255, 215, 0, 0.4) 1.5px, transparent 1.5px),
+          radial-gradient(circle at 10% 80%, rgba(255, 197, 2, 0.45) 1px, transparent 1px);
+        background-position: 0 0, 4px 4px, 8px 8px, 12px 12px, 6px 6px;
+        background-size: 12px 12px, 16px 16px, 14px 14px, 18px 18px, 13px 13px;
       }
+
+      /* Sticky header with backdrop blur */
       header {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        width: 100%;
+        background: rgba(23, 23, 23, 0.95);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+        padding: 0;
+        margin-bottom: 0;
+      }
+
+      .header-content {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 1rem 1.5rem;
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
-        margin-bottom: 16px;
-        gap: 16px;
+        gap: 1rem;
       }
+
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+
       header h1 {
-        font-size: 1.6rem;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
       }
-      header h1 span {
-        color: var(--accent);
+
+      header h1 .logo-text {
+        color: var(--accent-gold);
+        text-shadow: 0 0 20px var(--accent-gold-glow);
       }
-      header .meta {
-        text-align: right;
-        font-size: 0.8rem;
-        color: var(--muted);
+
+      header h1 .version {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--text-muted);
+        margin-left: 0.25rem;
       }
+
+      .header-nav {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-left: 1rem;
+      }
+
+      .nav-pill {
+        font-size: 0.75rem;
+        padding: 0.375rem 0.75rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text-muted);
+        transition: all 0.2s ease;
+      }
+
+      .nav-pill:hover {
+        background: rgba(255, 197, 2, 0.1);
+        border-color: var(--accent-gold-soft);
+        color: var(--accent-gold);
+      }
+
+      .header-right {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .status-indicator {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.25rem;
+      }
+
+      .status-label {
+        font-size: 0.875rem;
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      .status-meta {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        font-family: var(--mono);
+      }
+
+      .status-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--text-muted);
+        margin-right: 0.5rem;
+        animation: pulse 2s ease-in-out infinite;
+      }
+
+      .status-dot.active {
+        background: var(--ok);
+        box-shadow: 0 0 8px rgba(5, 223, 114, 0.5);
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+      }
+
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem 1.5rem;
+      }
+
       .grid {
         display: grid;
         grid-template-columns: 2fr 1.5fr;
-        gap: 16px;
-        margin-bottom: 16px;
+        gap: 1.5rem;
+        margin-bottom: 1.5rem;
       }
+
       .panel {
-        background: radial-gradient(circle at top left, rgba(0, 255, 157, 0.05), var(--panel));
-        border-radius: 12px;
+        background: var(--card);
+        border-radius: 1rem;
         border: 1px solid var(--border);
-        padding: 16px;
-        box-shadow: 0 20px 45px rgba(0,0,0,0.6);
+        padding: 1.5rem;
         position: relative;
         overflow: hidden;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
       }
+
       .panel::before {
         content: "";
         position: absolute;
         inset: 0;
-        background-image: linear-gradient(135deg, rgba(0, 255, 157, 0.06) 0, transparent 40%, transparent 60%, rgba(0, 255, 157, 0.03) 100%);
-        mix-blend-mode: soft-light;
-        opacity: 0.6;
+        background: linear-gradient(135deg, rgba(255, 197, 2, 0.05) 0%, transparent 40%, transparent 60%, rgba(255, 215, 0, 0.03) 100%);
         pointer-events: none;
+        opacity: 0.6;
       }
+
+      .panel:hover {
+        border-color: var(--border-strong);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      }
+
       .panel h2 {
-        font-size: 0.95rem;
-        margin: 0 0 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        margin: 0 0 0.5rem;
         text-transform: uppercase;
-        letter-spacing: 0.12em;
-        color: var(--muted);
-      }
-      .panel h2 span {
-        color: var(--accent);
-      }
-      .panel .sub {
-        font-size: 0.8rem;
-        color: var(--muted);
-        margin-bottom: 8px;
-      }
-      .pill-row {
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
         display: flex;
-        gap: 8px;
-        margin-bottom: 8px;
-        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
       }
-      .pill {
+
+      .panel h2 .accent {
+        color: var(--accent-gold);
+      }
+
+      .panel .sub {
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+        margin-bottom: 1rem;
+        line-height: 1.5;
+      }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+        margin: 1rem 0;
+      }
+
+      .metric {
+        padding: 1rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.02);
+        transition: all 0.2s ease;
+      }
+
+      .metric:hover {
+        background: rgba(255, 197, 2, 0.05);
+        border-color: var(--accent-gold-soft);
+      }
+
+      .metric-label {
         font-size: 0.75rem;
-        padding: 4px 8px;
-        border-radius: 999px;
-        border: 1px solid rgba(148,163,184,0.8);
-        background: rgba(15,23,42,0.8);
-        color: var(--muted);
+        color: var(--text-muted);
+        margin-bottom: 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
       }
-      .pill strong {
-        color: var(--accent);
+
+      .metric-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--accent-gold);
+        font-family: var(--mono);
+        margin-bottom: 0.25rem;
+        text-shadow: 0 0 10px var(--accent-gold-glow);
       }
+
+      .metric-sub {
+        font-size: 0.6875rem;
+        color: var(--text-muted-strong);
+      }
+
       table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.8rem;
+        font-size: 0.8125rem;
+        margin-top: 1rem;
       }
+
       thead {
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        color: var(--muted);
+        color: var(--text-muted);
+        border-bottom: 1px solid var(--border);
       }
-      th,
+
+      th {
+        padding: 0.75rem 0.5rem;
+        text-align: left;
+        font-weight: 600;
+      }
+
       td {
-        padding: 6px 4px;
-        border-bottom: 1px solid rgba(30,41,59,0.8);
+        padding: 0.75rem 0.5rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
       }
+
       tbody tr:last-child td {
         border-bottom: none;
       }
-      tbody tr:hover {
-        background: rgba(15,23,42,0.8);
+
+      tbody tr {
+        transition: background 0.2s ease;
       }
+
+      tbody tr:hover {
+        background: rgba(255, 197, 2, 0.05);
+      }
+
       .mono {
         font-family: var(--mono);
-        font-size: 0.75rem;
+        font-size: 0.8125rem;
       }
+
       .badge {
         display: inline-flex;
         align-items: center;
-        padding: 2px 6px;
+        padding: 0.25rem 0.5rem;
         border-radius: 999px;
-        font-size: 0.7rem;
+        font-size: 0.6875rem;
+        font-weight: 500;
         border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.05);
       }
-      .badge.ok {
-        border-color: rgba(74, 222, 128, 0.6);
-        color: var(--ok);
-      }
-      .badge.warn {
-        border-color: rgba(250, 204, 21, 0.7);
-        color: var(--warn);
-      }
-      .badge.err {
-        border-color: rgba(248, 113, 113, 0.8);
-        color: var(--danger);
-      }
-      .status-dot {
-        margin-right: 4px;
+
+      .badge .dot {
         width: 6px;
         height: 6px;
-        border-radius: 999px;
-        background: var(--muted);
+        border-radius: 50%;
+        margin-right: 0.375rem;
       }
-      .status-dot.ok {
+
+      .badge.ok {
+        border-color: rgba(5, 223, 114, 0.4);
+        color: var(--ok);
+        background: rgba(5, 223, 114, 0.1);
+      }
+
+      .badge.ok .dot {
         background: var(--ok);
+        box-shadow: 0 0 6px rgba(5, 223, 114, 0.5);
       }
-      .status-dot.warn {
+
+      .badge.warn {
+        border-color: rgba(249, 156, 0, 0.5);
+        color: var(--warn);
+        background: rgba(249, 156, 0, 0.1);
+      }
+
+      .badge.warn .dot {
         background: var(--warn);
+        box-shadow: 0 0 6px rgba(249, 156, 0, 0.5);
       }
-      .status-dot.err {
+
+      .badge.err {
+        border-color: rgba(251, 44, 54, 0.5);
+        color: var(--danger);
+        background: rgba(251, 44, 54, 0.1);
+      }
+
+      .badge.err .dot {
         background: var(--danger);
+        box-shadow: 0 0 6px rgba(251, 44, 54, 0.5);
       }
-      .metrics {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-        margin: 8px 0;
-      }
-      .metric {
-        padding: 8px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: radial-gradient(circle at top, rgba(15,23,42,0.9), rgba(15,23,42,0.6));
-        font-size: 0.75rem;
-      }
-      .metric span {
-        display: block;
-      }
-      .metric-label {
-        color: var(--muted);
-        margin-bottom: 4px;
-      }
-      .metric-value {
-        font-size: 1rem;
-        color: var(--accent);
-      }
-      .metric-sub {
-        color: var(--muted);
-        font-size: 0.7rem;
-      }
+
       .controls {
         display: flex;
-        gap: 8px;
-        margin-bottom: 8px;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
         flex-wrap: wrap;
       }
+
       input,
       select,
       button {
-        font-size: 0.8rem;
+        font-size: 0.8125rem;
         font-family: inherit;
       }
+
       input,
       select {
-        padding: 6px 8px;
+        padding: 0.5rem 0.75rem;
         border-radius: 999px;
         border: 1px solid var(--border);
-        background: rgba(15,23,42,0.9);
+        background: rgba(255, 255, 255, 0.05);
         color: var(--text);
         outline: none;
+        transition: all 0.2s ease;
       }
+
       input:focus,
       select:focus {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 1px var(--accent-soft);
+        border-color: var(--accent-gold);
+        background: rgba(255, 197, 2, 0.05);
+        box-shadow: 0 0 0 3px var(--accent-gold-soft);
       }
+
+      input::placeholder {
+        color: var(--text-muted-strong);
+      }
+
       button {
-        padding: 6px 12px;
+        padding: 0.5rem 1rem;
         border-radius: 999px;
-        border: 1px solid var(--accent);
-        background: rgba(0, 255, 157, 0.06);
-        color: var(--accent);
+        border: 1px solid var(--accent-gold);
+        background: rgba(255, 197, 2, 0.1);
+        color: var(--accent-gold);
         cursor: pointer;
+        font-weight: 500;
+        transition: all 0.2s ease;
       }
+
       button:hover {
-        background: rgba(0, 255, 157, 0.14);
+        background: rgba(255, 197, 2, 0.2);
+        box-shadow: 0 0 12px var(--accent-gold-glow);
+        transform: translateY(-1px);
       }
+
+      button:active {
+        transform: translateY(0);
+      }
+
       .log {
         font-family: var(--mono);
-        font-size: 0.72rem;
-        background: #020617;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        padding: 8px;
-        max-height: 180px;
-        overflow: auto;
-      }
-      .log-entry {
-        white-space: pre;
-        color: var(--muted);
-      }
-      footer {
-        margin-top: 16px;
         font-size: 0.75rem;
-        color: var(--muted);
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 0.75rem;
+        border: 1px solid var(--border);
+        padding: 1rem;
+        max-height: 240px;
+        overflow-y: auto;
+        line-height: 1.6;
+      }
+
+      .log::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      .log::-webkit-scrollbar-track {
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 4px;
+      }
+
+      .log::-webkit-scrollbar-thumb {
+        background: var(--accent-gold-soft);
+        border-radius: 4px;
+      }
+
+      .log::-webkit-scrollbar-thumb:hover {
+        background: var(--accent-gold);
+      }
+
+      .log-entry {
+        white-space: pre-wrap;
+        color: var(--text-muted);
+        margin-bottom: 0.5rem;
+        padding: 0.25rem 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      }
+
+      .log-entry:last-child {
+        border-bottom: none;
+      }
+
+      footer {
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.75rem;
+        color: var(--text-muted);
         display: flex;
         justify-content: space-between;
-        gap: 8px;
+        align-items: center;
+        gap: 1rem;
       }
+
       a {
-        color: var(--accent);
+        color: var(--accent-gold);
         text-decoration: none;
+        transition: all 0.2s ease;
       }
+
       a:hover {
         text-decoration: underline;
+        text-shadow: 0 0 8px var(--accent-gold-glow);
       }
-      @media (max-width: 900px) {
+
+      @media (max-width: 1024px) {
         .grid {
           grid-template-columns: 1fr;
         }
-        header {
+      }
+
+      @media (max-width: 768px) {
+        .header-content {
+          flex-direction: column;
+          align-items: flex-start;
+          padding: 1rem;
+        }
+
+        .header-nav {
+          margin-left: 0;
+          margin-top: 0.5rem;
+        }
+
+        .header-right {
+          width: 100%;
+          justify-content: space-between;
+        }
+
+        .status-indicator {
+          align-items: flex-start;
+        }
+
+        .container {
+          padding: 1rem;
+        }
+
+        .metrics {
+          grid-template-columns: 1fr;
+        }
+
+        .controls {
+          flex-direction: column;
+        }
+
+        input,
+        select,
+        button {
+          width: 100%;
+        }
+
+        footer {
           flex-direction: column;
           align-items: flex-start;
         }
-        header .meta {
-          text-align: left;
+      }
+
+      /* Animations */
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
         }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .panel {
+        animation: fadeIn 0.4s ease-out;
+      }
+
+      .panel:nth-child(1) {
+        animation-delay: 0.1s;
+      }
+
+      .panel:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+
+      .panel:nth-child(3) {
+        animation-delay: 0.3s;
       }
     </style>
   </head>
   <body>
-    <div class="shell">
-      <header>
-        <div>
-          <h1><span>DeMech</span> Pro v2.6</h1>
-          <div class="pill-row">
-            <div class="pill"><strong>Coordinator</strong>&nbsp;API</div>
-            <div class="pill mono">/api/tasks • /api/robots • /metrics</div>
+    <header>
+      <div class="header-content">
+        <div class="header-left">
+          <h1>
+            <span class="logo-text">DeMech</span>
+            <span class="version">Pro v2.6</span>
+          </h1>
+          <div class="header-nav">
+            <div class="nav-pill mono">/api/tasks</div>
+            <div class="nav-pill mono">/api/robots</div>
+            <div class="nav-pill mono">/metrics</div>
           </div>
         </div>
-        <div class="meta">
-          <div id="status-label">Waiting for coordinator…</div>
-          <div id="status-meta" class="mono"></div>
+        <div class="header-right">
+          <div class="status-indicator">
+            <div class="status-label">
+              <span class="status-dot" id="status-dot"></span>
+              <span id="status-label">Waiting for coordinator…</span>
+            </div>
+            <div class="status-meta" id="status-meta"></div>
+          </div>
         </div>
-      </header>
+      </div>
+    </header>
 
+    <div class="container">
       <div class="grid">
         <section class="panel">
-          <h2><span>Fleet</span> Robots</h2>
+          <h2>
+            <span class="accent">Fleet</span> Robots
+          </h2>
           <div class="sub">Live view of registered robots, last heartbeat and basic capabilities.</div>
           <div class="metrics" id="robot-metrics">
             <div class="metric">
-              <span class="metric-label">Robots</span>
-              <span class="metric-value" id="metric-robots">0</span>
-              <span class="metric-sub">total registered</span>
+              <div class="metric-label">Robots</div>
+              <div class="metric-value" id="metric-robots">0</div>
+              <div class="metric-sub">total registered</div>
             </div>
             <div class="metric">
-              <span class="metric-label">Active</span>
-              <span class="metric-value" id="metric-active">0</span>
-              <span class="metric-sub">recent heartbeat</span>
+              <div class="metric-label">Active</div>
+              <div class="metric-value" id="metric-active">0</div>
+              <div class="metric-sub">recent heartbeat</div>
             </div>
             <div class="metric">
-              <span class="metric-label">Avg Reputation</span>
-              <span class="metric-value" id="metric-rep">0</span>
-              <span class="metric-sub">rough indicator only</span>
+              <div class="metric-label">Avg Reputation</div>
+              <div class="metric-value" id="metric-rep">0</div>
+              <div class="metric-sub">rough indicator only</div>
             </div>
           </div>
           <table>
@@ -332,7 +648,9 @@
         </section>
 
         <section class="panel">
-          <h2><span>Tasks</span> Queue</h2>
+          <h2>
+            <span class="accent">Tasks</span> Queue
+          </h2>
           <div class="sub">Queued, assigned and recently completed tasks.</div>
           <div class="controls">
             <input id="spec-input" type="text" placeholder="spec hash (hex or slug)" />
@@ -359,7 +677,9 @@
       </div>
 
       <div class="panel">
-        <h2><span>Event</span> Stream</h2>
+        <h2>
+          <span class="accent">Event</span> Stream
+        </h2>
         <div class="sub">High level updates from coordinator and robots. Good for watching the system breathe.</div>
         <div class="log" id="log"></div>
       </div>
@@ -379,6 +699,9 @@
       const robotsBody = document.getElementById("robots-body");
       const tasksBody = document.getElementById("tasks-body");
       const logEl = document.getElementById("log");
+      const statusDot = document.getElementById("status-dot");
+      const statusLabel = document.getElementById("status-label");
+      const statusMeta = document.getElementById("status-meta");
 
       function appendLog(line) {
         const ts = new Date().toISOString().split("T")[1].replace("Z", "");
@@ -410,20 +733,16 @@
         const span = document.createElement("span");
         span.className = "badge";
         const dot = document.createElement("span");
-        dot.className = "status-dot";
+        dot.className = "dot";
+        
         if (state === "PENDING") {
           span.classList.add("warn");
-          dot.classList.add("warn");
-        } else if (state === "ASSIGNED") {
+        } else if (state === "ASSIGNED" || state === "COMPLETED") {
           span.classList.add("ok");
-          dot.classList.add("ok");
-        } else if (state === "COMPLETED") {
-          span.classList.add("ok");
-          dot.classList.add("ok");
         } else if (state === "FAILED") {
           span.classList.add("err");
-          dot.classList.add("err");
         }
+        
         span.appendChild(dot);
         const text = document.createTextNode(state || "unknown");
         span.appendChild(text);
@@ -490,11 +809,13 @@
           ]);
           renderRobots(robots);
           renderTasks(tasks);
-          document.getElementById("status-label").textContent = "Connected to coordinator";
-          document.getElementById("status-meta").textContent = new Date().toLocaleTimeString();
+          statusLabel.innerHTML = '<span class="status-dot active"></span>Connected to coordinator';
+          statusMeta.textContent = new Date().toLocaleTimeString();
+          statusDot.classList.add("active");
         } catch (err) {
-          document.getElementById("status-label").textContent = "Coordinator unreachable";
-          document.getElementById("status-meta").textContent = String(err);
+          statusLabel.innerHTML = '<span class="status-dot"></span>Coordinator unreachable';
+          statusMeta.textContent = String(err);
+          statusDot.classList.remove("active");
         }
       }
 
